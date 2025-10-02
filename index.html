@@ -1,0 +1,175 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>LMGTFY — ChatGPT Edition</title>
+	<style>
+		body {
+			font-family: Arial, sans-serif;
+			background: #0d0d0d;
+			color: #e5e5e5;
+			margin: 0;
+			padding: 20px;
+		}
+		.container {
+			max-width: 700px;
+			margin: auto;
+			background: #1e1e1e;
+			border-radius: 12px;
+			padding: 20px;
+			box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+		}
+		label {
+			display: block;
+			margin-top: 12px;
+			font-size: 14px;
+			color: #ccc;
+		}
+		input, select, button {
+			width: 100%;
+			padding: 10px;
+			margin-top: 6px;
+			border-radius: 6px;
+			border: 1px solid #333;
+			font-size: 14px;
+			background: #0d0d0d;
+			color: #f1f1f1;
+		}
+		button {
+			background: #10a37f;
+			border: none;
+			color: white;
+			cursor: pointer;
+			margin-top: 12px;
+		}
+		button:hover {
+			background: #0d8466;
+		}
+		.mock {
+			margin-top: 20px;
+			padding: 16px;
+			background: #111;
+			border: 1px solid #333;
+			border-radius: 10px;
+			min-height: 120px;
+			position: relative;
+		}
+		.typing {
+			font-family: sans-serif;
+			white-space: pre-wrap;
+			color: #f1f1f1;
+			font-size: 16px;
+		}
+		.status {
+			font-size: 13px;
+			color: #9ca3af;
+			position: absolute;
+			bottom: 10px;
+			left: 16px;
+		}
+		.hidden { display: none; }
+	</style>
+</head>
+<body>
+	<div id="controls" class="container">
+		<h2>LMGTFY — ChatGPT Edition</h2>
+		<p>Generate links that open ChatGPT with your prompt, LMGTFY style.</p>
+
+		<label for="prompt">Prompt</label>
+		<input type="text" id="prompt" value="Explain transformers in simple terms." />
+
+		<label for="host">Destination</label>
+		<select id="host">
+			<option value="chatgpt.com">chatgpt.com (current)</option>
+			<option value="chat.openai.com">chat.openai.com (legacy)</option>
+		</select>
+
+		<button onclick="playDemo()">▶ Play Demo</button>
+		<button onclick="openChat()">Open in ChatGPT</button>
+
+		<div class="links">
+			<label>Direct ChatGPT Link</label>
+			<input type="text" id="directLink" readonly />
+
+			<label>Shareable LMGTFY Link (with playback)</label>
+			<input type="text" id="shareLink" readonly />
+		</div>
+
+		<div class="mock" id="mockBox">
+			<div id="typed" class="typing"></div>
+			<div id="status" class="status"></div>
+		</div>
+		<p style="font-size:12px;color:#9ca3af;margin-top:8px;">Tip: Share link includes <code>&mode=playback</code> and auto-opens ChatGPT.</p>
+	</div>
+
+	<div id="playback" class="mock hidden" style="max-width:600px;margin:80px auto;">
+		<div id="typedPb" class="typing"></div>
+		<div id="statusPb" class="status"></div>
+	</div>
+
+	<script>
+		function encodePrompt(p) { return encodeURIComponent(p).replace(/%20/g, "+"); }
+		function buildChatUrl(host, prompt) {
+			const base = host === "chat.openai.com" ? "https://chat.openai.com/?q=" : "https://chatgpt.com/?q=";
+			return base + encodePrompt(prompt);
+		}
+		function updateLinks() {
+			const prompt = document.getElementById("prompt").value;
+			const host = document.getElementById("host").value;
+			document.getElementById("directLink").value = buildChatUrl(host, prompt);
+			const url = new URL(window.location.href);
+			url.searchParams.set("p", encodeURIComponent(prompt));
+			url.searchParams.set("host", host);
+			url.searchParams.set("mode", "playback");
+			url.searchParams.set("auto", "1");
+			document.getElementById("shareLink").value = url.toString();
+		}
+		function typeWriter(text, box, status, host, auto) {
+			box.textContent = "";
+			status.textContent = "Typing…";
+			let i = 0;
+			const interval = setInterval(() => {
+				box.textContent += text[i];
+				i++;
+				if (i >= text.length) {
+					clearInterval(interval);
+					status.textContent = "Press Enter to send";
+					setTimeout(() => {
+						status.innerHTML = `<button onclick=\"window.open('${buildChatUrl(host,text)}','_blank')\">Open in ChatGPT</button>`;
+						if (auto) window.open(buildChatUrl(host, text), "_blank");
+					}, 1000);
+				}
+			}, 50);
+		}
+		function playDemo() {
+			const p = document.getElementById("prompt").value;
+			const h = document.getElementById("host").value;
+			typeWriter(p, document.getElementById("typed"), document.getElementById("status"), h, false);
+			updateLinks();
+		}
+		function openChat() {
+			const p = document.getElementById("prompt").value;
+			const h = document.getElementById("host").value;
+			window.open(buildChatUrl(h, p), "_blank");
+		}
+		function init() {
+			const url = new URL(window.location.href);
+			const p = url.searchParams.get("p") || "Hello, explain transformers like I'm 5.";
+			const host = url.searchParams.get("host") || "chatgpt.com";
+			const auto = url.searchParams.get("auto") === "1";
+			const mode = url.searchParams.get("mode");
+			if (mode === "playback") {
+				document.getElementById("controls").classList.add("hidden");
+				document.getElementById("playback").classList.remove("hidden");
+				typeWriter(decodeURIComponent(p), document.getElementById("typedPb"), document.getElementById("statusPb"), host, true);
+			} else {
+				document.getElementById("prompt").value = decodeURIComponent(p);
+				document.getElementById("host").value = host;
+				updateLinks();
+			}
+		}
+		init();
+	</script>
+</body>
+</html>
